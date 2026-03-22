@@ -1,0 +1,51 @@
+# 매주 월요일, 수요일, 금요일 오전 9시(한국 시간 KST)에 main.py 자동 실행 워크플로우
+
+name: Weekly Post (월/수/금)
+
+# 워크플로우 실행 조건: 월/수/금 0시 UTC (= 한국 시간 9시 KST)
+# cron: 분 시 일 월 요일 (1=월, 3=수, 5=금)
+on:
+  schedule:
+    - cron: '0 0 * * 1,3,5'
+  # 수동 실행도 가능하도록 workflow_dispatch 추가
+  workflow_dispatch:
+
+jobs:
+  run-weekly-post:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 저장소 코드 체크아웃
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      # 2. Python 3.11 설치
+      - name: Python 3.11 설치
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. 의존성 패키지 설치
+      - name: requirements.txt 패키지 설치
+        run: pip install -r requirements.txt
+
+      # 4. GitHub Secrets에서 .env 파일 생성
+      - name: .env 파일 생성
+        env:
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_ACCOUNT_ID: ${{ secrets.ZERNIO_ACCOUNT_ID }}
+        run: |
+          echo "NAVER_CLIENT_ID=$NAVER_CLIENT_ID" >> .env
+          echo "NAVER_CLIENT_SECRET=$NAVER_CLIENT_SECRET" >> .env
+          echo "GEMINI_API_KEY=$GEMINI_API_KEY" >> .env
+          echo "UNSPLASH_ACCESS_KEY=$UNSPLASH_ACCESS_KEY" >> .env
+          echo "ZERNIO_API_KEY=$ZERNIO_API_KEY" >> .env
+          echo "ZERNIO_ACCOUNT_ID=$ZERNIO_ACCOUNT_ID" >> .env
+
+      # 5. main.py 실행
+      - name: main.py 실행
+        run: python main.py
