@@ -48,8 +48,8 @@ SUBTITLE_COLOR = "#FFFFFF"  # 표지 소제목: 순수 흰색
 BODY_COLOR = "#FFFFFF"  # 불릿(카드 2~4): 순수 흰색
 BOTTOM_COLOR = "#6EC6FF"
 
-FONT_PATH = "C:/Windows/Fonts/malgun.ttf"
-BODY_FONT_PATH = "C:/Windows/Fonts/malgunbd.ttf"  # 표지·불릿: 굵은 맑은고딕
+# Windows: 맑은 고딕 볼드. Linux: Nanum(apt 또는 저장소 내 TTF). 없으면 load_font에서 기본 폰트로 fallback.
+WIN_KOREAN_BOLD_FONT = r"C:/Windows/Fonts/malgunbd.ttf"
 
 TITLE_FONT_SIZE = 90  # 60 * 1.5 (표지 제목)
 BODY_FONT_SIZE = 60  # 40 * 1.5 (불릿)
@@ -208,17 +208,51 @@ def _extract_numbered_items(block: str, expected_max: int) -> List[str]:
 # 폰트 / 측정
 # -----------------------------
 
-def load_font(size: int, path: str | None = None) -> ImageFont.FreeTypeFont:
-    p = path or FONT_PATH
-    try:
-        return ImageFont.truetype(p, size)
-    except Exception:
-        if path and path != FONT_PATH:
-            try:
-                return ImageFont.truetype(FONT_PATH, size)
-            except Exception:
-                pass
-        return ImageFont.load_default()
+
+def resolve_korean_font_path(base_dir: str) -> Optional[str]:
+    """
+    한글 표시용 볼드 폰트 경로를 찾습니다.
+    - Windows: C:/Windows/Fonts/malgunbd.ttf
+    - Linux (GitHub Actions 등): apt fonts-nanum 설치 시 시스템 경로,
+      또는 프로젝트 루트의 NanumGothicBold.ttf / fonts/NanumGothicBold.ttf
+    없으면 None → load_font에서 Pillow 기본 폰트로 fallback.
+    """
+    if sys.platform == "win32":
+        candidates = [WIN_KOREAN_BOLD_FONT]
+    else:
+        # Ubuntu: sudo apt-get install -y fonts-nanum 후 사용되는 경로
+        candidates = [
+            "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
+            "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+            os.path.join(base_dir, "NanumGothicBold.ttf"),
+            os.path.join(base_dir, "fonts", "NanumGothicBold.ttf"),
+        ]
+    for p in candidates:
+        if p and os.path.isfile(p):
+            return p
+    return None
+
+
+def load_font(size: int, path: str | None = None, base_dir: str | None = None) -> ImageFont.FreeTypeFont:
+    """
+    TrueType 로드. path가 있으면 우선 시도 후, resolve_korean_font_path 결과를 시도.
+    모두 실패 시 Pillow 기본 비트맵 폰트(한글 미지원 가능).
+    """
+    bd = base_dir or os.path.dirname(os.path.abspath(__file__)) or "."
+    try_paths: List[str] = []
+    if path:
+        try_paths.append(path)
+    resolved = resolve_korean_font_path(bd)
+    if resolved and resolved not in try_paths:
+        try_paths.append(resolved)
+    for p in try_paths:
+        if not p or not os.path.isfile(p):
+            continue
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
 
 
 def text_height(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont) -> int:
@@ -731,11 +765,12 @@ def main() -> None:
     with open(os.path.join(base_dir, CAPTION_PATH), "w", encoding="utf-8") as f:
         f.write(" ".join(hashtags).strip() + "\n")
 
+    # base_dir 기준으로 Windows/Linux 폰트 해석, 없으면 기본 폰트
     fonts = {
-        "title": load_font(TITLE_FONT_SIZE, BODY_FONT_PATH),  # 표지: 굵은 맑은고딕
-        "subtitle": load_font(SMALL_FONT_SIZE, BODY_FONT_PATH),  # 표지: 굵은 맑은고딕
-        "body": load_font(BODY_FONT_SIZE, BODY_FONT_PATH),  # 불릿: 굵은 맑은고딕
-        "follow": load_font(FOLLOW_FONT_SIZE),
+        "title": load_font(TITLE_FONT_SIZE, base_dir=base_dir),
+        "subtitle": load_font(SMALL_FONT_SIZE, base_dir=base_dir),
+        "body": load_font(BODY_FONT_SIZE, base_dir=base_dir),
+        "follow": load_font(FOLLOW_FONT_SIZE, base_dir=base_dir),
     }
 
     dummy = Image.new("RGB", CARD_SIZE, BG_BASE)

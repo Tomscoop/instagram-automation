@@ -25,6 +25,12 @@ jobs:
         with:
           python-version: '3.11'
 
+      # 2-1. Linux에서 한글 폰트 (Nanum) — create_image.py가 malgunbd 대신 사용
+      - name: 한글 폰트 설치 (fonts-nanum)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-nanum
+
       # 3. 의존성 패키지 설치
       - name: requirements.txt 패키지 설치
         run: pip install -r requirements.txt

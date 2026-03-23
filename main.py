@@ -1,6 +1,6 @@
 """
 인스타그램 자동 포스팅 파이프라인 메인 스크립트
-순서: 트렌드 조회 → 콘텐츠 생성 → 이미지 생성 → 인스타그램 업로드
+순서: 트렌드 조회 → 이미지 생성(create_image.py 내부에서 generate_content.py 호출) → 인스타그램 업로드
 """
 
 import subprocess
@@ -33,9 +33,9 @@ def main():
     print("=" * 50)
 
     # 실행할 스크립트 목록 (순서대로)
+    # generate_content.py는 create_image.py에서만 호출됨 (중복 실행 방지)
     scripts = [
         "get_trends.py",
-        "generate_content.py",
         "create_image.py",
         "upload_instagram.py",
     ]
